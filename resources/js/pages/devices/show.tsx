@@ -1,17 +1,13 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { Check, Copy, Eye, KeyRound, RefreshCw, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import {
-    PageHeader,
-    PageShell,
-    PanelSection,
-} from '@/components/layout/page-shell';
+import { PageHeader, PageShell, PanelSection } from '@/components/layout/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import AppLayout from '@/layouts/app-layout';
+import { cn } from '@/lib/utils';
 import type { BreadcrumbItem } from '@/types';
 import { formatRelativeTime } from '@/types/energy';
-import { cn } from '@/lib/utils';
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Check, Copy, Eye, KeyRound, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 type DeviceDetail = {
     id: number;
@@ -106,14 +102,8 @@ export default function DeviceShow({ device, audits }: Props) {
         router.delete(path, { preserveScroll: true });
     };
 
-    const revealedClaim =
-        revealed?.type === 'claim_code' && revealed.device_id === device.id
-            ? revealed.value
-            : null;
-    const revealedToken =
-        revealed?.type === 'device_token' && revealed.device_id === device.id
-            ? revealed.value
-            : null;
+    const revealedClaim = revealed?.type === 'claim_code' && revealed.device_id === device.id ? revealed.value : null;
+    const revealedToken = revealed?.type === 'device_token' && revealed.device_id === device.id ? revealed.value : null;
 
     return (
         <AppLayout breadcrumbs={breadcrumbs}>
@@ -124,19 +114,19 @@ export default function DeviceShow({ device, audits }: Props) {
                     description={device.device_uuid}
                     badges={
                         <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" className="gap-2" asChild>
+                                <Link href={`/devices/${device.id}/commissioning`}>
+                                    <SlidersHorizontal className="size-4" />
+                                    Commissioning
+                                </Link>
+                            </Button>
                             <Badge variant="outline">{device.status_label}</Badge>
                             {device.rotation_status === 'waiting' ? (
-                                <Badge
-                                    variant="outline"
-                                    className="border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300"
-                                >
+                                <Badge variant="outline" className="border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300">
                                     Waiting for device to pick up new token
                                 </Badge>
                             ) : (
-                                <Badge
-                                    variant="outline"
-                                    className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                                >
+                                <Badge variant="outline" className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
                                     Device updated
                                 </Badge>
                             )}
@@ -144,9 +134,7 @@ export default function DeviceShow({ device, audits }: Props) {
                     }
                 />
 
-                {flash?.success ? (
-                    <p className="text-sm text-emerald-700 dark:text-emerald-300">{flash.success}</p>
-                ) : null}
+                {flash?.success ? <p className="text-sm text-emerald-700 dark:text-emerald-300">{flash.success}</p> : null}
 
                 {revealed?.warning ? (
                     <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900 dark:text-amber-100">
@@ -157,7 +145,7 @@ export default function DeviceShow({ device, audits }: Props) {
                 <div className="grid gap-6 lg:grid-cols-2">
                     <PanelSection title="Claim code" description="Printed on the device sticker">
                         <div className="space-y-3 p-5">
-                            <code className="block rounded-md border border-border/70 bg-muted/30 px-3 py-2 font-mono text-sm break-all">
+                            <code className="border-border/70 bg-muted/30 block rounded-md border px-3 py-2 font-mono text-sm break-all">
                                 {revealedClaim ?? device.claim_code_masked}
                             </code>
                             <div className="flex flex-wrap gap-2">
@@ -165,25 +153,14 @@ export default function DeviceShow({ device, audits }: Props) {
                                     type="button"
                                     size="sm"
                                     variant="outline"
-                                    onClick={() =>
-                                        postAction(`/devices/${device.id}/reveal-claim-code`)
-                                    }
+                                    onClick={() => postAction(`/devices/${device.id}/reveal-claim-code`)}
                                 >
                                     <Eye className="size-3.5" />
                                     Reveal
                                 </Button>
                                 {revealedClaim ? (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => copyValue(revealedClaim)}
-                                    >
-                                        {copied ? (
-                                            <Check className="size-3.5" />
-                                        ) : (
-                                            <Copy className="size-3.5" />
-                                        )}
+                                    <Button type="button" size="sm" variant="ghost" onClick={() => copyValue(revealedClaim)}>
+                                        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                                         Copy
                                     </Button>
                                 ) : null}
@@ -205,38 +182,19 @@ export default function DeviceShow({ device, audits }: Props) {
                         </div>
                     </PanelSection>
 
-                    <PanelSection
-                        title="Device token"
-                        description="Used by the ESP for API auth — delivered during activation"
-                    >
+                    <PanelSection title="Device token" description="Used by the ESP for API auth — delivered during activation">
                         <div className="space-y-3 p-5">
-                            <code className="block rounded-md border border-border/70 bg-muted/30 px-3 py-2 font-mono text-sm break-all">
+                            <code className="border-border/70 bg-muted/30 block rounded-md border px-3 py-2 font-mono text-sm break-all">
                                 {revealedToken ?? device.device_token_masked}
                             </code>
                             <div className="flex flex-wrap gap-2">
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() =>
-                                        postAction(`/devices/${device.id}/reveal-token`)
-                                    }
-                                >
+                                <Button type="button" size="sm" variant="outline" onClick={() => postAction(`/devices/${device.id}/reveal-token`)}>
                                     <Eye className="size-3.5" />
                                     Reveal
                                 </Button>
                                 {revealedToken ? (
-                                    <Button
-                                        type="button"
-                                        size="sm"
-                                        variant="ghost"
-                                        onClick={() => copyValue(revealedToken)}
-                                    >
-                                        {copied ? (
-                                            <Check className="size-3.5" />
-                                        ) : (
-                                            <Copy className="size-3.5" />
-                                        )}
+                                    <Button type="button" size="sm" variant="ghost" onClick={() => copyValue(revealedToken)}>
+                                        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
                                         Copy
                                     </Button>
                                 ) : null}
@@ -255,11 +213,8 @@ export default function DeviceShow({ device, audits }: Props) {
                                     Regenerate token
                                 </Button>
                             </div>
-                            <p className="text-xs text-muted-foreground">
-                                Last rotated{' '}
-                                {device.token_rotated_at
-                                    ? formatRelativeTime(device.token_rotated_at)
-                                    : 'never'}
+                            <p className="text-muted-foreground text-xs">
+                                Last rotated {device.token_rotated_at ? formatRelativeTime(device.token_rotated_at) : 'never'}
                                 {device.previous_token_expires_at
                                     ? ` · grace until ${new Date(device.previous_token_expires_at).toLocaleString()}`
                                     : ''}
@@ -271,22 +226,12 @@ export default function DeviceShow({ device, audits }: Props) {
                 <PanelSection title="Status">
                     <div className="grid gap-3 p-5 sm:grid-cols-2 lg:grid-cols-4">
                         <Meta label="Pairing" value={device.status_label} />
-                        <Meta
-                            label="Last seen"
-                            value={formatRelativeTime(device.last_seen_at)}
-                        />
+                        <Meta label="Last seen" value={formatRelativeTime(device.last_seen_at)} />
                         <Meta
                             label="Site"
-                            value={
-                                device.site
-                                    ? `${device.site.name}${device.site.company ? ` · ${device.site.company}` : ''}`
-                                    : '—'
-                            }
+                            value={device.site ? `${device.site.name}${device.site.company ? ` · ${device.site.company}` : ''}` : '—'}
                         />
-                        <Meta
-                            label="Report interval"
-                            value={`${device.measurement_interval_seconds}s`}
-                        />
+                        <Meta label="Report interval" value={`${device.measurement_interval_seconds}s`} />
                     </div>
                 </PanelSection>
 
@@ -335,21 +280,19 @@ export default function DeviceShow({ device, audits }: Props) {
                 </PanelSection>
 
                 <PanelSection title="Audit log" flush>
-                    <div className="divide-y divide-border/70">
+                    <div className="divide-border/70 divide-y">
                         {audits.length === 0 ? (
-                            <p className="p-5 text-sm text-muted-foreground">No events yet.</p>
+                            <p className="text-muted-foreground p-5 text-sm">No events yet.</p>
                         ) : (
                             audits.map((audit) => (
                                 <div key={audit.id} className="px-5 py-3 text-sm">
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <p className="font-medium">{audit.action}</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {audit.created_at
-                                                ? new Date(audit.created_at).toLocaleString()
-                                                : '—'}
+                                        <p className="text-muted-foreground text-xs">
+                                            {audit.created_at ? new Date(audit.created_at).toLocaleString() : '—'}
                                         </p>
                                     </div>
-                                    <p className="text-xs text-muted-foreground">
+                                    <p className="text-muted-foreground text-xs">
                                         {audit.user ?? 'System'}
                                         {audit.ip_address ? ` · ${audit.ip_address}` : ''}
                                     </p>
@@ -365,10 +308,8 @@ export default function DeviceShow({ device, audits }: Props) {
 
 function Meta({ label, value }: { label: string; value: string }) {
     return (
-        <div className={cn('rounded-lg border border-border/70 bg-muted/20 px-3 py-2')}>
-            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                {label}
-            </p>
+        <div className={cn('border-border/70 bg-muted/20 rounded-lg border px-3 py-2')}>
+            <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">{label}</p>
             <p className="mt-0.5 text-sm font-medium">{value}</p>
         </div>
     );

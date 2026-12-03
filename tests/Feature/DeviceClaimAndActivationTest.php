@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Company;
 use App\Models\Device;
 use App\Models\DeviceCredentialAudit;
+use App\Models\MonitoringChannel;
 use App\Models\Site;
 use App\Models\User;
 use App\Services\Devices\ManagesDeviceCredentials;
@@ -12,6 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class DeviceClaimAndActivationTest extends TestCase
@@ -126,6 +128,7 @@ class DeviceClaimAndActivationTest extends TestCase
 
         $this->postJson(route('api.device.activate'), [
             'device_uuid' => $device->device_uuid,
+            'claim_code' => $claimCode,
         ])->assertStatus(202)->assertJson([
             'ok' => true,
             'status' => 'pending',
@@ -135,6 +138,7 @@ class DeviceClaimAndActivationTest extends TestCase
 
         $this->postJson(route('api.device.activate'), [
             'device_uuid' => $device->device_uuid,
+            'claim_code' => $claimCode,
         ])->assertOk()->assertJson([
             'ok' => true,
             'status' => 'claimed',
@@ -143,6 +147,7 @@ class DeviceClaimAndActivationTest extends TestCase
 
         $this->postJson(route('api.device.activate'), [
             'device_uuid' => $device->device_uuid,
+            'claim_code' => $claimCode,
         ])->assertStatus(409)->assertJson([
             'status' => 'already_activated',
         ]);
@@ -152,22 +157,64 @@ class DeviceClaimAndActivationTest extends TestCase
     {
         $this->postJson(route('api.device.activate'), [
             'device_uuid' => 'missing-uuid',
+            'claim_code' => 'ABCDEFGHIJ',
         ])->assertNotFound()->assertJson([
             'ok' => false,
             'error' => 'not_found',
         ]);
     }
 
-    public function test_activate_does_not_require_claim_code(): void
+    public function test_activate_requires_the_claim_code_of_the_device(): void
     {
         $provisioned = app(ManagesDeviceCredentials::class)->provisionOne();
+        $uuid = $provisioned['device']->device_uuid;
 
         $this->postJson(route('api.device.activate'), [
-            'device_uuid' => $provisioned['device']->device_uuid,
+            'device_uuid' => $uuid,
+        ])->assertUnprocessable()->assertJson([
+            'ok' => false,
+            'error' => 'validation_failed',
+        ]);
+
+        $this->postJson(route('api.device.activate'), [
+            'device_uuid' => $uuid,
             'claim_code' => 'IGNOREDCODE',
+        ])->assertForbidden()->assertJson([
+            'ok' => false,
+            'error' => 'invalid_claim_code',
+        ]);
+
+        // Whitespace and lower case are accepted.
+        $this->postJson(route('api.device.activate'), [
+            'device_uuid' => $uuid,
+            'claim_code' => ' '.strtolower($provisioned['claim_code']).' ',
         ])->assertStatus(202)->assertJson([
             'status' => 'pending',
         ]);
+    }
+
+    public function test_activate_does_not_deliver_the_token_to_a_wrong_claim_code(): void
+    {
+        $company = Company::factory()->create();
+        $user = User::factory()->create(['company_id' => $company->id]);
+        $site = Site::factory()->create(['company_id' => $company->id]);
+        $provisioned = app(ManagesDeviceCredentials::class)->provisionOne();
+        $device = $provisioned['device'];
+
+        app(ManagesDeviceCredentials::class)->claim($provisioned['claim_code'], 'Lab', $site, $user, request());
+
+        $this->postJson(route('api.device.activate'), [
+            'device_uuid' => $device->device_uuid,
+            'claim_code' => 'WRONGCODE1',
+        ])->assertForbidden();
+
+        $device->refresh();
+        $this->assertNull($device->token_delivered_at);
+
+        $this->postJson(route('api.device.activate'), [
+            'device_uuid' => $device->device_uuid,
+            'claim_code' => $provisioned['claim_code'],
+        ])->assertOk()->assertJsonPath('device_token', $provisioned['device_token']);
     }
 
     public function test_token_rotation_grace_period_and_pickup(): void
@@ -234,7 +281,7 @@ class DeviceClaimAndActivationTest extends TestCase
             'company_id' => $company->id,
             'name' => 'Workshop meter',
         ]);
-        $channel = \App\Models\MonitoringChannel::factory()->create([
+        $channel = MonitoringChannel::factory()->create([
             'device_id' => $device->id,
             'name' => 'Main',
         ]);
@@ -248,7 +295,7 @@ class DeviceClaimAndActivationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('channels.index'))
             ->assertOk()
-            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('channels/index')
                 ->where('devices', [])
                 ->where('device', null)
@@ -258,7 +305,7 @@ class DeviceClaimAndActivationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('dashboard'))
             ->assertOk()
-            ->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page
+            ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('dashboard/index')
                 ->where('devices', [])
             );

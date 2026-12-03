@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string $energy_kwh
  * @property string|null $peak_power
  * @property string|null $avg_power
+ * @property int $sample_count
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -30,6 +31,7 @@ class EnergyDaily extends Model
         'date',
         'energy_kwh',
         'peak_power',
+        'sample_count',
         'avg_power',
     ];
 
@@ -42,6 +44,7 @@ class EnergyDaily extends Model
             'date' => 'date',
             'energy_kwh' => 'decimal:6',
             'peak_power' => 'decimal:3',
+            'sample_count' => 'integer',
             'avg_power' => 'decimal:3',
         ];
     }

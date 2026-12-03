@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ForceHttps;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Support\ApiErrors;
@@ -17,6 +18,26 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // The config repository is not loaded yet here, so read the proxy list from the environment.
+        $middleware->trustProxies(at: (function (): array|string|null {
+            $raw = trim((string) env('TRUSTED_PROXIES', ''));
+
+            if ($raw === '') {
+                return null;
+            }
+
+            // "*" must stay a string: the framework then trusts whichever address the proxy connects from.
+            if ($raw === '*') {
+                return '*';
+            }
+
+            $proxies = array_values(array_filter(array_map('trim', explode(',', $raw))));
+
+            return $proxies === [] ? null : $proxies;
+        })());
+        // Appended, not prepended: it must run after TrustProxies so a request
+        // forwarded over HTTPS by a trusted proxy counts as secure.
+        $middleware->append(ForceHttps::class);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->web(append: [
@@ -30,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
 
-        $exceptions->render(function (\Throwable $exception, Request $request) {
+        $exceptions->render(function (Throwable $exception, Request $request) {
             if (! ApiErrors::appliesTo($request)) {
                 return null;
             }

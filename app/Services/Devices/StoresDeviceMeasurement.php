@@ -2,9 +2,8 @@
 
 namespace App\Services\Devices;
 
+use App\Jobs\AggregateChannelEnergy;
 use App\Models\Device;
-use App\Models\EnergyDaily;
-use App\Models\EnergyHourly;
 use App\Models\Measurement;
 use App\Models\MonitoringChannel;
 use Illuminate\Support\Carbon;
@@ -12,9 +11,15 @@ use Illuminate\Support\Facades\DB;
 
 class StoresDeviceMeasurement
 {
+    public function __construct(
+        private readonly ResolvesDeviceChannel $channels,
+        private readonly AggregatesChannelEnergy $aggregates,
+    ) {}
+
     /**
      * @param  array{
      *     channel_id?: int,
+     *     ct_input?: int,
      *     channel_name?: string,
      *     voltage?: float|int|string|null,
      *     current?: float|int|string|null,
@@ -33,7 +38,7 @@ class StoresDeviceMeasurement
     public function handle(Device $device, array $payload): Measurement
     {
         return DB::transaction(function () use ($device, $payload) {
-            $channel = $this->resolveChannel($device, $payload);
+            $channel = $this->channels->resolve($device, $payload);
             $recordedAt = isset($payload['recorded_at'])
                 ? Carbon::parse($payload['recorded_at'])
                 : now();
@@ -58,148 +63,47 @@ class StoresDeviceMeasurement
                 firmwareVersion: $payload['firmware_version'] ?? null,
             );
 
-            $this->upsertAggregates($device, $channel, $measurement, $recordedAt);
+            $this->aggregate(
+                $device,
+                $channel,
+                $measurement->power === null ? null : (float) $measurement->power,
+                $measurement->energy_wh === null ? null : (float) $measurement->energy_wh,
+                $recordedAt,
+            );
 
             return $measurement->load('channel');
         });
     }
 
     /**
-     * @param  array{channel_id?: int, channel_name?: string}  $payload
+     * Fold a reading into the energy rollups, inline or through the queue.
+     *
+     * Prefers device-reported interval energy; otherwise estimates it from
+     * instantaneous power over the device's reporting interval.
      */
-    private function resolveChannel(Device $device, array $payload): MonitoringChannel
-    {
-        if (! empty($payload['channel_id'])) {
-            $channel = $device->channels()
-                ->whereKey($payload['channel_id'])
-                ->first();
-
-            if ($channel === null) {
-                $this->abortInvalidChannel(
-                    $device,
-                    'channel_id '.$payload['channel_id'].' does not belong to this device.',
-                );
-            }
-
-            if (! $channel->enabled) {
-                $this->abortInvalidChannel(
-                    $device,
-                    'Channel '.$channel->id.' ('.$channel->name.') is disabled.',
-                );
-            }
-
-            return $channel;
-        }
-
-        if (! empty($payload['channel_name'])) {
-            $channel = $device->channels()
-                ->where('name', $payload['channel_name'])
-                ->first();
-
-            if ($channel === null) {
-                $this->abortInvalidChannel(
-                    $device,
-                    'Unknown channel_name "'.$payload['channel_name'].'".',
-                );
-            }
-
-            if (! $channel->enabled) {
-                $this->abortInvalidChannel(
-                    $device,
-                    'Channel '.$channel->id.' ('.$channel->name.') is disabled.',
-                );
-            }
-
-            return $channel;
-        }
-
-        $enabled = $device->channels()
-            ->where('enabled', true)
-            ->orderBy('id')
-            ->get();
-
-        if ($enabled->isEmpty()) {
-            $this->abortInvalidChannel(
-                $device,
-                'No enabled channels exist on this device. Send channel_id.',
-            );
-        }
-
-        if ($enabled->count() > 1) {
-            $this->abortInvalidChannel(
-                $device,
-                'channel_id is required when the device has multiple channels.',
-            );
-        }
-
-        return $enabled->first();
-    }
-
-    /**
-     * @return never
-     */
-    private function abortInvalidChannel(Device $device, string $reason): void
-    {
-        $ids = $device->channels()
-            ->where('enabled', true)
-            ->orderBy('id')
-            ->pluck('id')
-            ->all();
-
-        $list = $ids === [] ? 'none' : implode(', ', $ids);
-
-        abort(422, $reason.' Valid channel_id values: '.$list.'.');
-    }
-
-    private function upsertAggregates(
+    public function aggregate(
         Device $device,
         MonitoringChannel $channel,
-        Measurement $measurement,
+        ?float $power,
+        ?float $energyWh,
         Carbon $recordedAt,
     ): void {
-        $power = $measurement->power !== null ? (float) $measurement->power : null;
-        $energyWh = $measurement->energy_wh !== null ? (float) $measurement->energy_wh : null;
-        $intervalSeconds = $device->measurementIntervalSeconds();
-
-        // Prefer device-reported interval energy; otherwise estimate from instantaneous power.
         $deltaKwh = $energyWh !== null
             ? $energyWh / 1000
-            : ($power !== null ? ($power / 1000) * ($intervalSeconds / 3600) : 0.0);
+            : ($power !== null ? ($power / 1000) * ($device->measurementIntervalSeconds() / 3600) : 0.0);
 
-        $hourly = EnergyHourly::query()->firstOrNew([
-            'device_id' => $device->id,
-            'channel_id' => $channel->id,
-            'date' => $recordedAt->toDateString(),
-            'hour' => (int) $recordedAt->format('G'),
-        ]);
+        if (config('energy.queue_aggregates')) {
+            AggregateChannelEnergy::dispatch(
+                $device->id,
+                $channel->id,
+                $deltaKwh,
+                $power,
+                $recordedAt->toIso8601String(),
+            );
 
-        $hourly->energy_kwh = (float) ($hourly->energy_kwh ?? 0) + $deltaKwh;
-        $hourly->max_power = max((float) ($hourly->max_power ?? 0), $power ?? 0) ?: $hourly->max_power;
-        $hourly->avg_power = $this->runningAverage($hourly->avg_power, $power);
-        $hourly->save();
-
-        $daily = EnergyDaily::query()->firstOrNew([
-            'device_id' => $device->id,
-            'channel_id' => $channel->id,
-            'date' => $recordedAt->toDateString(),
-        ]);
-
-        $daily->energy_kwh = (float) ($daily->energy_kwh ?? 0) + $deltaKwh;
-        $daily->peak_power = max((float) ($daily->peak_power ?? 0), $power ?? 0) ?: $daily->peak_power;
-        $daily->avg_power = $this->runningAverage($daily->avg_power, $power);
-        $daily->save();
-    }
-
-    private function runningAverage(mixed $current, ?float $next): ?float
-    {
-        if ($next === null) {
-            return $current !== null ? (float) $current : null;
+            return;
         }
 
-        if ($current === null) {
-            return $next;
-        }
-
-        return (((float) $current) + $next) / 2;
+        $this->aggregates->handle($device, $channel, $deltaKwh, $power, $recordedAt);
     }
 }

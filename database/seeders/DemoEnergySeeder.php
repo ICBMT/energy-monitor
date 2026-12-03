@@ -13,7 +13,7 @@ use App\Models\MonitoringChannel;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DemoEnergySeeder extends Seeder
 {
@@ -47,25 +47,25 @@ class DemoEnergySeeder extends Seeder
 
     public function run(): void
     {
-        $company = Company::query()->updateOrCreate(
-            ['name' => 'Acme Energy'],
-            [],
-        );
+        if (app()->environment('production')) {
+            throw new RuntimeException(
+                'The demo seeder is disabled in production: it creates a meter with a public token and seven days of sample readings.',
+            );
+        }
 
-        $admin = User::query()->updateOrCreate(
-            ['email' => env('ADMIN_EMAIL', 'admin@energy.local')],
+        // Make sure the admin, company and site exist first.
+        $this->call(BootstrapSeeder::class);
+
+        $company = Company::query()->firstOrCreate([
+            'name' => (string) env('COMPANY_NAME', 'Acme Energy'),
+        ]);
+
+        $admin = User::query()->where('email', env('ADMIN_EMAIL', 'admin@energy.local'))->firstOrFail();
+
+        $site = Site::query()->firstOrCreate(
             [
                 'company_id' => $company->id,
-                'name' => env('ADMIN_NAME', 'Energy Admin'),
-                'password' => Hash::make(env('ADMIN_PASSWORD', 'password')),
-                'email_verified_at' => now(),
-            ],
-        );
-
-        $site = Site::query()->updateOrCreate(
-            [
-                'company_id' => $company->id,
-                'name' => 'Main Facility',
+                'name' => (string) env('SITE_NAME', 'Main Facility'),
             ],
             [
                 'address' => '100 Industrial Way',
@@ -112,11 +112,11 @@ class DemoEnergySeeder extends Seeder
 
         $this->seedMeasurements($device, $channels);
 
-        $this->command?->info('Admin: '.$admin->email.' / '.env('ADMIN_PASSWORD', 'password'));
         $this->command?->info('Device UUID: '.$device->device_uuid);
         $this->command?->info('Claim code: '.self::DEMO_CLAIM_CODE);
         $this->command?->info('Device Token: '.self::DEMO_DEVICE_TOKEN);
         $this->command?->info('Channels: '.count($channels).' (CT 1 .. CT '.count($channels).')');
+        $this->command?->warn('Demo data only: sample readings and a public device token. Do not seed this on a production install.');
     }
 
     /**
@@ -220,6 +220,7 @@ class DemoEnergySeeder extends Seeder
                 'hour' => $bucket['hour'],
                 'avg_power' => round($bucket['sum_power'] / max(1, $bucket['count']), 3),
                 'max_power' => round($bucket['max_power'], 3),
+                'sample_count' => $bucket['count'],
                 'energy_kwh' => round($bucket['energy_kwh'], 6),
             ]);
         }
@@ -231,6 +232,7 @@ class DemoEnergySeeder extends Seeder
                 'date' => $bucket['date'],
                 'energy_kwh' => round($bucket['energy_kwh'], 6),
                 'peak_power' => round($bucket['peak_power'], 3),
+                'sample_count' => $bucket['count'],
                 'avg_power' => round($bucket['sum_power'] / max(1, $bucket['count']), 3),
             ]);
         }

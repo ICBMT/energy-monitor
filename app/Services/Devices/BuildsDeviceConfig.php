@@ -3,6 +3,8 @@
 namespace App\Services\Devices;
 
 use App\Models\Device;
+use App\Models\MonitoringChannel;
+use App\Support\ChannelPayload;
 use Illuminate\Http\Request;
 
 class BuildsDeviceConfig
@@ -35,14 +37,7 @@ class BuildsDeviceConfig
                 ->where('enabled', true)
                 ->orderBy('id')
                 ->get()
-                ->map(fn ($channel) => [
-                    'id' => $channel->id,
-                    'name' => $channel->name,
-                    'ct_input' => $channel->ct_input,
-                    'type' => $channel->type->value,
-                    'ct_ratio' => (float) $channel->ct_ratio,
-                    'calibration_factor' => (float) $channel->calibration_factor,
-                ])
+                ->map(fn (MonitoringChannel $channel) => ChannelPayload::make($channel))
                 ->values()
                 ->all(),
             'reporting' => [

@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property int $hour
  * @property string|null $avg_power
  * @property string|null $max_power
+ * @property int $sample_count
  * @property string $energy_kwh
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -32,6 +33,7 @@ class EnergyHourly extends Model
         'hour',
         'avg_power',
         'max_power',
+        'sample_count',
         'energy_kwh',
     ];
 
@@ -45,6 +47,7 @@ class EnergyHourly extends Model
             'hour' => 'integer',
             'avg_power' => 'decimal:3',
             'max_power' => 'decimal:3',
+            'sample_count' => 'integer',
             'energy_kwh' => 'decimal:6',
         ];
     }

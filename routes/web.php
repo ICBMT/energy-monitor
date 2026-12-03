@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ChannelController;
 use App\Http\Controllers\Admin\DashboardController;
+use App\Http\Controllers\Admin\DeviceCommissioningController;
 use App\Http\Controllers\Admin\DeviceController;
 use App\Http\Controllers\Admin\DeviceProvisionController;
 use App\Http\Controllers\Admin\HistoryController;
@@ -24,6 +25,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('devices/provision', [DeviceProvisionController::class, 'index'])->name('devices.provision');
     Route::post('devices/provision', [DeviceProvisionController::class, 'store'])->name('devices.provision.store');
     Route::get('devices/{device}', [DeviceController::class, 'show'])->name('devices.show');
+    Route::get('devices/{device}/commissioning', [DeviceCommissioningController::class, 'show'])->name('devices.commissioning');
+    Route::post('devices/{device}/commands', [DeviceCommissioningController::class, 'storeCommand'])->name('devices.commands.store');
+    Route::delete('devices/{device}/commands/{command}', [DeviceCommissioningController::class, 'destroyCommand'])->name('devices.commands.destroy');
+    Route::patch('devices/{device}/reporting', [DeviceCommissioningController::class, 'updateReporting'])->name('devices.reporting.update');
     Route::post('devices/{device}/reveal-claim-code', [DeviceController::class, 'revealClaimCode'])
         ->name('devices.reveal-claim-code');
     Route::post('devices/{device}/reveal-token', [DeviceController::class, 'revealToken'])

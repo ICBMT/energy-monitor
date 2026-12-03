@@ -1,0 +1,36 @@
+# Serial bridge for one ESP32 meter.
+#
+#   sudo cp bridge/energy-bridge.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now energy-bridge
+#
+# Adjust User, WorkingDirectory, the --api / --device-uuid / --port arguments and
+# the state file path. The claim code is only needed the first time; afterwards
+# the bridge reads the device token from its state file.
+
+[Unit]
+Description=Energy Monitor serial bridge
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=energy
+WorkingDirectory=/opt/energy-monitor/bridge
+ExecStart=/usr/bin/node energy-bridge.mjs --api https://energy.example.com --device-uuid esp32-meter-0001 --port /dev/ttyUSB0 --state /var/lib/energy-bridge/esp32-meter-0001.json
+Restart=always
+RestartSec=5
+# Give the bridge time to flush its last readings on stop.
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/energy-bridge
+# The meter is a serial device; allow access to it.
+SupplementaryGroups=dialout
+DeviceAllow=char-ttyUSB rw
+DeviceAllow=char-ttyACM rw
+
+[Install]
+WantedBy=multi-user.target

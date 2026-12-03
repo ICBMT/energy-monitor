@@ -38,7 +38,16 @@ export default [
         },
     },
     {
-        ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js'],
+        // Node scripts (serial bridge and its test meter) run outside the browser.
+        files: ['bridge/**/*.mjs', 'tools/**/*.mjs'],
+        languageOptions: {
+            globals: {
+                ...globals.node,
+            },
+        },
+    },
+    {
+        ignores: ['vendor', 'node_modules', 'public', 'bootstrap/ssr', 'tailwind.config.js', 'bridge/node_modules'],
     },
     prettier, // Turn off all rules that might conflict with Prettier
 ];

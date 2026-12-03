@@ -38,6 +38,8 @@ use Illuminate\Support\Str;
  * @property Carbon|null $last_seen_at
  * @property int|null $wifi_rssi
  * @property int $measurement_interval_seconds
+ * @property array<string, mixed>|null $commissioning_snapshot
+ * @property Carbon|null $commissioning_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Company|null $company
@@ -92,6 +94,8 @@ class Device extends Model
         'last_seen_at',
         'wifi_rssi',
         'measurement_interval_seconds',
+        'commissioning_snapshot',
+        'commissioning_at',
     ];
 
     /**
@@ -124,6 +128,8 @@ class Device extends Model
             'last_seen_at' => 'datetime',
             'wifi_rssi' => 'integer',
             'measurement_interval_seconds' => 'integer',
+            'commissioning_snapshot' => 'array',
+            'commissioning_at' => 'datetime',
             'is_released' => 'boolean',
         ];
     }
@@ -186,6 +192,22 @@ class Device extends Model
     public function credentialAudits(): HasMany
     {
         return $this->hasMany(DeviceCredentialAudit::class);
+    }
+
+    /**
+     * @return HasMany<DeviceCommand, $this>
+     */
+    public function commands(): HasMany
+    {
+        return $this->hasMany(DeviceCommand::class);
+    }
+
+    /**
+     * @return HasMany<DeviceIngestBatch, $this>
+     */
+    public function ingestBatches(): HasMany
+    {
+        return $this->hasMany(DeviceIngestBatch::class);
     }
 
     public function markSeen(?int $wifiRssi = null, ?string $firmwareVersion = null): void

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\Device;
 
+use App\Models\MonitoringChannel;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreMeasurementRequest extends FormRequest
@@ -18,6 +19,7 @@ class StoreMeasurementRequest extends FormRequest
     {
         return [
             'channel_id' => ['sometimes', 'integer'],
+            'ct_input' => ['sometimes', 'integer', 'between:1,'.MonitoringChannel::MAX_CT_INPUTS],
             'channel_name' => ['sometimes', 'string', 'max:255'],
             'voltage' => ['sometimes', 'nullable', 'numeric'],
             'current' => ['sometimes', 'nullable', 'numeric'],

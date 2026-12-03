@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+
 return [
 
     /*
@@ -17,6 +19,20 @@ return [
         'guard' => env('AUTH_GUARD', 'web'),
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Public registration
+    |--------------------------------------------------------------------------
+    |
+    | Self-service registration creates a user without a company, which is a
+    | platform admin (access to every company's devices). It is therefore off
+    | outside local/testing unless ALLOW_REGISTRATION=true. Create users with
+    | `php artisan energy:user:create` instead.
+    |
+    */
+
+    'allow_registration' => (bool) env('ALLOW_REGISTRATION', env('APP_ENV', 'production') !== 'production'),
 
     /*
     |--------------------------------------------------------------------------
@@ -62,7 +78,7 @@ return [
     'providers' => [
         'users' => [
             'driver' => 'eloquent',
-            'model' => env('AUTH_MODEL', App\Models\User::class),
+            'model' => env('AUTH_MODEL', User::class),
         ],
 
         // 'users' => [

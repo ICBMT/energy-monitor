@@ -19,6 +19,7 @@ class ActivateController extends Controller
         try {
             $result = $credentials->activate(
                 $request->validated('device_uuid'),
+                $request->validated('claim_code'),
                 $request,
             );
 
@@ -42,6 +43,14 @@ class ActivateController extends Controller
                     'status' => 'already_activated',
                     'message' => 'Device already activated.',
                 ], 409);
+            }
+
+            if ($exception->getStatusCode() === 403) {
+                return response()->json([
+                    'ok' => false,
+                    'error' => 'invalid_claim_code',
+                    'message' => 'The claim code does not match this device.',
+                ], 403);
             }
 
             return ApiErrors::render($exception, $request);

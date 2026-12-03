@@ -116,16 +116,24 @@ class ManagesDeviceCredentials
 
     /**
      * Deliver the device token once the customer has claimed the device in the panel.
-     * Ownership is proven by the sticker claim code at claim time — activate only needs the UUID.
+     *
+     * The caller proves physical access to the meter with the sticker claim code,
+     * so knowing the device UUID alone is not enough to obtain the token.
      *
      * @return array{status: string, device_token?: string}
      */
-    public function activate(string $deviceUuid, Request $request): array
+    public function activate(string $deviceUuid, string $claimCode, Request $request): array
     {
         $device = Device::query()->where('device_uuid', $deviceUuid)->first();
 
         if ($device === null) {
             throw new HttpException(404, 'Device not found.');
+        }
+
+        $claimHash = Device::hashSecret(Device::normalizeClaimCode($claimCode));
+
+        if (! hash_equals($device->claim_code_hash, $claimHash)) {
+            throw new HttpException(403, 'Invalid claim code.');
         }
 
         if (! $device->isClaimed()) {

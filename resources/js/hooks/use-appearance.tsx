@@ -55,7 +55,6 @@ export function useAppearance() {
         updateAppearance(savedAppearance);
 
         return () => mediaQuery().removeEventListener('change', handleSystemThemeChange);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     return { appearance, updateAppearance };
