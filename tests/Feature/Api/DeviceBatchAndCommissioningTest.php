@@ -215,7 +215,7 @@ class DeviceBatchAndCommissioningTest extends TestCase
         $this->assertTrue($device->commissioning_snapshot['raw'][0]['connected']);
     }
 
-    public function test_bridge_picks_up_a_queued_command_and_reports_its_result(): void
+    public function test_meter_picks_up_a_queued_command_and_reports_its_result(): void
     {
         $device = Device::factory()->create();
         $user = User::factory()->create(['company_id' => $device->company_id]);
@@ -241,7 +241,7 @@ class DeviceBatchAndCommissioningTest extends TestCase
             ->assertJsonPath('commands.0.type', 'pin')
             ->assertJsonPath('commands.0.payload.gpio', 8);
 
-        // The bridge ran it and reports what the meter answered.
+        // The meter ran it and reports what it answered.
         $this->postJson(route('api.device.commands.result', $command), [
             'status' => 'completed',
             'output' => ['CT5 -> GPIO8'],

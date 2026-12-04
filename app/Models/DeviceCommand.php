@@ -7,8 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * A commissioning command queued in the panel for the bridge to run on the meter's
- * serial link (pin table, calibration, zeroing).
+ * A commissioning command queued in the panel for the meter to run itself
+ * (pin table, calibration, zeroing).
  *
  * @property int $id
  * @property int $device_id
@@ -47,7 +47,7 @@ class DeviceCommand extends Model
     public const READ_ONLY_TYPES = ['pins', 'cal', 'ctinfo'];
 
     /**
-     * Every command the bridge knows how to run.
+     * Every command the meter knows how to run.
      *
      * @var list<string>
      */
@@ -59,8 +59,8 @@ class DeviceCommand extends Model
     public const TTL_SECONDS = 300;
 
     /**
-     * A dispatched command that was never answered is offered to the bridge again
-     * after this many seconds (the bridge may have crashed mid-command).
+     * A dispatched command that was never answered is offered to the meter again
+     * after this many seconds (the meter may have restarted mid-command).
      */
     public const REDISPATCH_SECONDS = 60;
 

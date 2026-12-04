@@ -53,7 +53,7 @@ class StoreDeviceCommandRequest extends FormRequest
     }
 
     /**
-     * The arguments the bridge needs to build the serial command.
+     * The arguments the meter needs to run the command.
      *
      * @return array<string, int|float>
      */

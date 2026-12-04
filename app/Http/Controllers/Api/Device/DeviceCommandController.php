@@ -15,7 +15,7 @@ use Throwable;
 class DeviceCommandController extends Controller
 {
     /**
-     * Hand the bridge the next commissioning command waiting for its meter.
+     * Hand the meter the next commissioning command waiting for it.
      */
     public function index(
         Request $request,

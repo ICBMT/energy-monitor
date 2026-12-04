@@ -5,7 +5,7 @@ Auth (after activation): `X-Device-Token: <device_token>` (or `Authorization: Be
 
 Customers never type a device token. Factory stickers carry a short **claim code**. The meter is activated with its **device UUID and claim code** and receives the long **device token** once.
 
-The reference client is the serial bridge in [`bridge/`](../bridge): it reads the ESP32 sketch's serial output and calls the endpoints below.
+Two clients call the endpoints below: the WiFi sketch in [`firmware/energy_meter/`](../firmware/energy_meter), which is the meter itself, and the serial bridge in [`bridge/`](../bridge) for a meter that only prints on USB serial.
 
 All JSON error responses share this shape (unless noted):
 
@@ -13,7 +13,7 @@ All JSON error responses share this shape (unless noted):
 { "ok": false, "error": "invalid_request", "message": "…" }
 ```
 
-Rate limits: `/activate` 10 requests per minute per IP; every other device route 120 requests per minute per device.
+Rate limits: `/activate` 10 requests per minute per client IP (its own bucket, so a meter that is polling for commands does not block its own re-activation); every other device route 120 requests per minute per client IP. The limiter runs before the token is checked, so on a LAN every meter has its own address and its own budget.
 
 ---
 
@@ -21,9 +21,9 @@ Rate limits: `/activate` 10 requests per minute per IP; every other device route
 
 1. Factory provisions devices (`php artisan devices:provision {count}` or `--uuids=…`, or the admin provision page) → unclaimed rows (`device_uuid`, claim code, device token at rest). Sticker CSV columns: `device_uuid`, `claim_code`, `qr_payload`.
 2. Customer claims the device in the panel with the **sticker claim code** → device linked to company/site (`claimed_at` set, `token_delivered_at` still null).
-3. The bridge calls `POST /activate` with `{ device_uuid, claim_code }`.
+3. The meter (or the bridge) calls `POST /activate` with `{ device_uuid, claim_code }`.
 4. While unclaimed → `202 pending`. After claim, first success → `200` with `device_token` (once). Later calls → `409 already_activated`.
-5. The bridge reads the meter's pin table and posts it to `/channels/sync` and `/commissioning`, then uploads readings to `/measurements/batch`.
+5. The client posts the meter's pin table to `/channels/sync` and `/commissioning`, then uploads readings to `/measurements/batch`.
 
 ---
 
@@ -56,7 +56,7 @@ No device token header. Throttle: **10 requests / minute / IP**.
 
 ### If the token is lost
 
-The token is shown once. If it is lost, open the device in the panel → **Regenerate token**, then start the bridge with `--token <new token>` (or let the bridge pick the rotation up by itself if it still has the old token, see *Token rotation*).
+The token is shown once. If it is lost, open the device in the panel → **Regenerate token**, then type `token <new token>` in the meter's Serial Monitor (or start the bridge with `--token <new token>`). A client that still has the old token picks the rotation up by itself, see *Token rotation*.
 
 ---
 
@@ -106,7 +106,7 @@ A device with several enabled channels must address each reading (`ct_input` is 
 
 ## `POST /api/device/measurements/batch`
 
-Every reading of one upload in a single, atomic, idempotent request. This is what the bridge uses.
+Every reading of one upload in a single, atomic, idempotent request. This is what both clients use.
 
 ### Body
 
@@ -184,7 +184,7 @@ Makes sure a channel exists for every CT input the meter reports. Only missing c
 
 ## `POST /api/device/commissioning`
 
-Stores what the bridge read from the meter's serial link: pin table, calibration and raw CT readings. The panel shows it on the device's commissioning page.
+Stores what the meter reported: pin table, calibration and raw CT readings. The panel shows it on the device's commissioning page.
 
 ```json
 {
@@ -205,13 +205,13 @@ Stores what the bridge read from the meter's serial link: pin table, calibration
 
 ## `GET /api/device/commands`
 
-Returns at most one command: the oldest that is waiting, or a dispatched one the bridge never answered (offered again after 60 s). Commands expire 300 s after they were queued.
+Returns at most one command: the oldest that is waiting, or a dispatched one the client never answered (offered again after 60 s). Commands expire 300 s after they were queued.
 
 ```json
 { "ok": true, "commands": [{ "id": 7, "type": "pin", "payload": { "ct": 5, "gpio": 8 }, "requested_at": "…", "expires_at": "…" }] }
 ```
 
-| `type` | `payload` | Serial command the bridge runs |
+| `type` | `payload` | Command the meter runs |
 |--------|-----------|-------------------------------|
 | `pins` | – | `pins` |
 | `cal` | – | `cal` |
@@ -268,7 +268,7 @@ Readings are folded into the hourly and daily rollups in the same transaction as
 
 ## Claim code regenerate / release (panel)
 
-- **Regenerate claim code**: new sticker code; clears `token_delivered_at`; the bridge must `/activate` again with the new code. The old claim code fails immediately.
+- **Regenerate claim code**: new sticker code; clears `token_delivered_at`; the meter must `/activate` again with the new code (`claim <code>` in its Serial Monitor). The old claim code fails immediately.
 - **Release device**: unlinks company/site, deletes monitoring channels (and cascaded readings), and removes the device from panel dropdowns; a client using the old token gets `401 device_released`.
 
 ## Online / offline (panel)

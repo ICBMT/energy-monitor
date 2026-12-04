@@ -75,7 +75,7 @@ class StoreMeasurementBatchRequest extends FormRequest
         $maxPastDays = max(1, (int) config('energy.max_backfill_days', 30));
 
         if ($recordedAt->gt(now()->addSeconds($maxFuture))) {
-            $validator->errors()->add('recorded_at', 'recorded_at is ahead of the server clock. Check the clock on the computer that runs the bridge.');
+            $validator->errors()->add('recorded_at', 'recorded_at is ahead of the server clock. Check the clock on the computer that runs the app.');
         }
 
         if ($recordedAt->lt(now()->subDays($maxPastDays))) {

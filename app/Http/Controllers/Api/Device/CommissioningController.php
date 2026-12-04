@@ -10,7 +10,7 @@ use Illuminate\Http\JsonResponse;
 class CommissioningController extends Controller
 {
     /**
-     * Store the latest commissioning snapshot the bridge read from the meter
+     * Store the latest commissioning snapshot the meter reported
      * (pin table, calibration, raw CT readings).
      */
     public function store(

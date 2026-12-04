@@ -21,7 +21,7 @@ class QueuesDeviceCommand
     public const MAX_OUTPUT_LINES = 200;
 
     /**
-     * Queue a command for the bridge to run on the meter's serial link.
+     * Queue a command for the meter to run.
      *
      * @param  array<string, mixed>  $payload
      */
@@ -48,10 +48,10 @@ class QueuesDeviceCommand
     }
 
     /**
-     * Hand the oldest runnable command to the bridge and mark it dispatched.
+     * Hand the oldest runnable command to the meter and mark it dispatched.
      *
      * A dispatched command that was never answered is offered again after a
-     * short delay, so a bridge that crashed mid-command does not strand it.
+     * short delay, so a meter that restarted mid-command does not strand it.
      */
     public function nextFor(Device $device): ?DeviceCommand
     {
@@ -85,7 +85,7 @@ class QueuesDeviceCommand
     }
 
     /**
-     * Record the serial output of a command the bridge ran.
+     * Record the output of a command the meter ran.
      *
      * @param  list<string>  $output
      */
@@ -131,7 +131,7 @@ class QueuesDeviceCommand
     }
 
     /**
-     * Expire commands the bridge never picked up in time.
+     * Expire commands the meter never picked up in time.
      */
     public function expireStale(Device $device): int
     {

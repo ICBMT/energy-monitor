@@ -36,7 +36,7 @@ class DeviceCommissioningController extends Controller
                 'name' => $device->name,
                 'device_uuid' => $device->device_uuid,
                 'status' => $device->pairingStatus(),
-                'bridge_connected' => $device->isEffectivelyOnline(),
+                'meter_reporting' => $device->isEffectivelyOnline(),
                 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
                 'measurement_interval_seconds' => $device->measurementIntervalSeconds(),
                 'site' => $device->site ? [
@@ -95,7 +95,7 @@ class DeviceCommissioningController extends Controller
             throw $exception;
         }
 
-        return back()->with('success', 'Command queued. The bridge runs it on the meter within a few seconds.');
+        return back()->with('success', 'Command queued. The meter runs it within a few seconds.');
     }
 
     public function destroyCommand(
@@ -131,7 +131,7 @@ class DeviceCommissioningController extends Controller
             'measurement_interval_seconds' => (int) $request->validated('measurement_interval_seconds'),
         ])->save();
 
-        return back()->with('success', 'Reporting interval saved. The bridge picks it up on its next config fetch.');
+        return back()->with('success', 'Reporting interval saved. The meter picks it up on its next config fetch.');
     }
 
     /**

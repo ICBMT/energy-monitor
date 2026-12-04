@@ -66,7 +66,7 @@ type DeviceInfo = {
     name: string | null;
     device_uuid: string;
     status: string;
-    bridge_connected: boolean;
+    meter_reporting: boolean;
     last_seen_at: string | null;
     measurement_interval_seconds: number;
     site: { id: number; name: string; company: string | null } | null;
@@ -134,7 +134,7 @@ export default function DeviceCommissioning({ device, snapshot, snapshotAt, allo
 
     const hasOpenCommands = commands.some((command) => command.status === 'pending' || command.status === 'dispatched');
 
-    // While a command is waiting for the bridge, refresh the log and the snapshot.
+    // While a command is waiting for the meter, refresh the log and the snapshot.
     useEffect(() => {
         if (!hasOpenCommands) {
             return;
@@ -181,18 +181,18 @@ export default function DeviceCommissioning({ device, snapshot, snapshotAt, allo
             <PageShell>
                 <PageHeader
                     title="Commissioning"
-                    description="Pin table, calibration and raw readings of this meter. Commands are queued here and run by the bridge on the meter's serial link."
+                    description="Pin table, calibration and raw readings of this meter. Commands are queued here and run by the meter itself within a few seconds."
                     badges={
                         <div className="flex flex-wrap gap-2">
                             <Badge
                                 variant="outline"
                                 className={cn(
-                                    device.bridge_connected
+                                    device.meter_reporting
                                         ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                                         : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300',
                                 )}
                             >
-                                {device.bridge_connected ? 'Bridge reporting' : 'Bridge not reporting'}
+                                {device.meter_reporting ? 'Meter reporting' : 'Meter not reporting'}
                             </Badge>
                             <Badge variant="outline">Last seen {formatRelativeTime(device.last_seen_at)}</Badge>
                             <Badge variant="outline">Snapshot {formatRelativeTime(snapshotAt)}</Badge>
@@ -235,11 +235,11 @@ export default function DeviceCommissioning({ device, snapshot, snapshotAt, allo
                 ) : null}
 
                 {!snapshot ? (
-                    <PanelSection title="No commissioning data yet" description="The bridge has not reported this meter's pin table.">
+                    <PanelSection title="No commissioning data yet" description="The meter has not sent its pin table yet.">
                         <div className="flex flex-col gap-3 text-sm sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-muted-foreground max-w-2xl">
-                                Start the bridge for this meter. It reads the pin table and calibration over the serial link and sends them here. You
-                                can also request a reading now; the bridge picks the command up on its next poll.
+                                The meter sends its pin table and calibration here as soon as it is online. You can also request a reading now; the
+                                meter picks the command up on its next poll.
                             </p>
                             <Button size="sm" disabled={busy} onClick={() => sendCommand('pins')}>
                                 Read pin table
@@ -594,7 +594,7 @@ export default function DeviceCommissioning({ device, snapshot, snapshotAt, allo
                         </div>
                     </PanelSection>
 
-                    <PanelSection title="Reporting" description="How often the bridge uploads a reading for every channel.">
+                    <PanelSection title="Reporting" description="How often the meter uploads a reading for every channel.">
                         <form className="flex flex-wrap items-end gap-3" onSubmit={saveReporting}>
                             <div className="space-y-1">
                                 <Label htmlFor="reporting-interval" className="text-xs">
@@ -614,8 +614,7 @@ export default function DeviceCommissioning({ device, snapshot, snapshotAt, allo
                                 Save
                             </Button>
                             <p className="text-muted-foreground text-xs">
-                                The meter is shown as offline after three missed intervals. The bridge picks the new value up on its next config
-                                fetch.
+                                The meter is shown as offline after three missed intervals. The meter picks the new value up on its next config fetch.
                             </p>
                         </form>
                         {reporting.errors.measurement_interval_seconds ? (

@@ -18,7 +18,7 @@ class StoresDeviceMeasurementBatch
     /**
      * Store every reading of one upload atomically.
      *
-     * The batch id makes the upload idempotent: a bridge that retries after a
+     * The batch id makes the upload idempotent: a meter that retries after a
      * timeout receives the original result instead of creating duplicate rows
      * (which would double-count energy).
      *
